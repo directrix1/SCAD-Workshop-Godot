@@ -7,7 +7,7 @@
 // Local X is right, Y is forward, Z is up. One unit = one metre.
 $fn = 64;
 module tire() {
-    rotate([0,90,0]) cylinder(h=0.32,r=0.52,center=true);
+    rotate([0,90,0]) cylinder(h=0.32,r=0.52,center=true,$fn=100);
 }
 part("Rover", body="rigid", mass=850) {
     part("Hull", position=[0,0,0.85], collision="custom") {
@@ -29,7 +29,7 @@ part("Rover", body="rigid", mass=850) {
     for (side=[-1,1], end=[-1,1])
         part(str(end>0?"Front":"Rear",side>0?"Right":"Left"),
              position=[side*1.3,end*1.3,0.52]) {
-            material("rubber", scale=[5.5, 5.5, 5.5], smooth=true) tire();
+            material("rubber") tire();
             material("steel") rotate([0,90,0]) difference() {
                 cylinder(h=0.36,r=0.27,center=true);
                 for (i=[0:4])
