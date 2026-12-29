@@ -1,0 +1,8 @@
+config_version=5
+[application]
+config/name="SCAD Workshop"
+run/main_scene="res://demo/Showroom.tscn"
+[editor_plugins]
+enabled=PackedStringArray("res://addons/scad/plugin.cfg")
+[rendering]
+renderer/rendering_method="gl_compatibility"
