@@ -1,0 +1,5 @@
+# Godot editor cache and imported data
+.godot/
+
+# Generated OpenSCAD import metadata
+*.scad.import

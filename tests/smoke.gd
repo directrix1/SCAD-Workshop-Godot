@@ -27,6 +27,9 @@ func compile(source: String) -> Node3D:
 		push_error(compiler.error+assembly.error)
 	return model
 
+func normals(model: Node3D, visual: String) -> PackedVector3Array:
+	return (model.get_node(visual) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+
 func run() -> void:
 	var scene := load("res://demo/Rover.scad") as PackedScene
 	check(scene!=null,"Imported PackedScene")
@@ -52,6 +55,17 @@ func run() -> void:
 		check(model.get_node("Hinge") is HingeJoint3D and model.get_node("Hinge").node_b==NodePath("../Door"),"Joint paths")
 		check(model.get_node("Door").position==Vector3.RIGHT,"Custom pivot")
 		model.free()
+	else: failures += 1
+	var shading := compile('part("Shading"){material("default",id="default") cube(1);material("default",id="flat",smooth=false) cube(1);material("default",id="smooth",smooth=true) cube(1);material("default",id="undefined",smooth=undef) cube(1);}')
+	if shading:
+		var default_normals := normals(shading,"Visual_default")
+		var flat_normals := normals(shading,"Visual_flat")
+		var smooth_normals := normals(shading,"Visual_smooth")
+		var undefined_normals := normals(shading,"Visual_undefined")
+		check(default_normals==flat_normals,"Material flat shading is the default")
+		check(smooth_normals!=flat_normals,"Material smooth shading")
+		check(undefined_normals==flat_normals,"Undefined smooth uses flat shading")
+		shading.free()
 	else: failures += 1
 	for shape in ["box","convex","capsule","cylinder","sphere","trimesh","decompose"]:
 		model = compile('part("Body",body="static",collision="%s") cube([1,2,3]);'%shape)

@@ -91,7 +91,7 @@ func make(data: Dictionary, directory: String) -> Node3D:
 			else:
 				var mi := MeshInstance3D.new()
 				_add(part,mi,"Visual_"+r[3].get_slice("@",1))
-				mi.mesh = _mesh(points)
+				mi.mesh = _mesh(points,r[8])
 				_assign(mi,r)
 				if not visuals.has(path):
 					visuals[path] = PackedVector3Array()
@@ -125,10 +125,10 @@ func make(data: Dictionary, directory: String) -> Node3D:
 		return null
 	return root
 
-func _mesh(points: PackedVector3Array) -> ArrayMesh:
+func _mesh(points: PackedVector3Array, smooth := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
+	st.set_smooth_group(0 if smooth else -1)
 	for v in points:
 		st.add_vertex(v)
 	st.generate_normals()

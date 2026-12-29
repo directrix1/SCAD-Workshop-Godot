@@ -9,7 +9,7 @@ extends CodeEdit
 const Assembly = preload("assembly.gd")
 const HINTS = {
 	"part":"name, position, rotation, body, collision, mass, pivot",
-	"material":"name, scale, rotation, offset, id",
+	"material":"name, scale, rotation, offset, id, smooth",
 	"collision":"shape, id, axis","marker":"name, position, rotation",
 	"joint":"name, type, a, b, position, rotation, exclude",
 	"cube":"size, center","cylinder":"h, r1, r2, center, r, d, d1, d2",

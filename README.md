@@ -60,7 +60,9 @@ The default is one metre per SCAD unit. Select the asset in the Import dock, set
 
 ### Materials
 
-`material(name, scale=[1,1,1], rotation=[0,0,0], offset=[0,0,0], id="")`
+`material(name, scale=[1,1,1], rotation=[0,0,0], offset=[0,0,0], id="", smooth=false)`
+
+Faces are flat-shaded by default. Set `smooth=true` to generate smoothed vertex normals for this material group instead.
 
 The importer searches res://materials/NAME.tres first and then the bundled materials. Change the first directory in the Import dock. Missing resources get a white fallback. To make a material, duplicate the bundled steel.tres into your material directory, rename it, and edit its shader parameters. Save the resource. Reimport if adding a previously missing material.
 
@@ -100,7 +102,7 @@ part("Gate") {
 
 ## Performance and limits
 
-A metadata pass discovers evaluated part paths, including loops. Separate binary STL passes isolate each mesh group, custom collision group, and untagged part. The importer creates indexed flat-shaded ArrayMeshes. These files have no UV unwrap, tangents, skinning or automatic LOD. Use modest $fn values. Build time scales with the number and complexity of groups. Live preview runs OpenSCAD in a worker. Cancellation takes effect between invocations. Godot's normal import on save and convex decomposition can still pause the editor.
+A metadata pass discovers evaluated part paths, including loops. Separate binary STL passes isolate each mesh group, custom collision group, and untagged part. The importer creates indexed ArrayMeshes with flat or smooth shading. These files have no UV unwrap, tangents, skinning or automatic LOD. Use modest $fn values. Build time scales with the number and complexity of groups. Live preview runs OpenSCAD in a worker. Cancellation takes effect between invocations. Godot's normal import on save and convex decomposition can still pause the editor.
 
 The importer resolves local literal include/use paths and common literal import/surface paths. Computed relative paths may need absolute paths. Put SCAD-only libraries in a .gdignore directory to avoid importing them as models. Reimport dependants manually after editing a shared include. Metadata passes use OpenSCAD echo precision, so avoid extreme coordinate ranges. Keep model generation deterministic across passes.
 
