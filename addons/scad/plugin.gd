@@ -19,6 +19,9 @@ func _enter_tree() -> void:
 			ProjectSettings.set_setting(key,"openscad" if key=="scad/executable" else "")
 		ProjectSettings.add_property_info({"name":key,"type":TYPE_STRING,"hint":PROPERTY_HINT_GLOBAL_FILE})
 	add_import_plugin(importer)
+	var fs := EditorInterface.get_resource_filesystem()
+	if fs.is_scanning(): fs.filesystem_changed.connect(_reimport_stale,CONNECT_ONE_SHOT|CONNECT_DEFERRED)
+	else: _reimport_stale.call_deferred()
 	if not _has_main_screen(): return
 	screen = Workspace.new()
 	screen.hide()
@@ -38,6 +41,22 @@ func _enter_tree() -> void:
 func _open(path: String) -> void:
 	EditorInterface.set_main_screen_editor("OpenSCAD")
 	screen.ask_open(path)
+
+# Godot trusts its filesystem cache, so assets built by an older importer version need an explicit reimport.
+func _reimport_stale() -> void:
+	var fs := EditorInterface.get_resource_filesystem()
+	if fs.is_importing(): return
+	var stale := PackedStringArray()
+	var dirs := [fs.get_filesystem()]
+	while dirs:
+		var dir: EditorFileSystemDirectory = dirs.pop_back()
+		for i in dir.get_subdir_count(): dirs.append(dir.get_subdir(i))
+		for i in dir.get_file_count():
+			var path := dir.get_file_path(i)
+			var config := ConfigFile.new()
+			if path.get_extension()=="scad" and config.load(path+".import")==OK and config.get_value("remap","importer","")==importer._get_importer_name() and config.get_value("remap","importer_version",0)<importer._get_format_version():
+				stale.append(path)
+	if stale: fs.reimport_files(stale)
 
 func _activate(event: InputEvent, view: Control) -> void:
 	var file = null
@@ -59,6 +78,8 @@ func _activate(event: InputEvent, view: Control) -> void:
 
 func _exit_tree() -> void:
 	remove_import_plugin(importer)
+	var fs := EditorInterface.get_resource_filesystem()
+	if fs.filesystem_changed.is_connected(_reimport_stale): fs.filesystem_changed.disconnect(_reimport_stale)
 	if screen:
 		remove_context_menu_plugin(menu)
 		remove_context_menu_plugin(creator)

@@ -9,8 +9,9 @@ extends VBoxContainer
 const Compiler = preload("compiler.gd")
 const Assembly = preload("assembly.gd")
 const TEMPLATE = """// The workshop automatically includes godot.scad.
+// material("NAME") loads NAME.tres from ./materials or res://materials.
 part("Crate", body="rigid", collision="box") {
-    material("enamel", scale=[1,1,1], rotation=[0,0,0])
+    material("default", scale=[1,1,1], rotation=[0,0,0])
         cube([2,2,2], center=true);
     marker("Top", [0,0,1]);
 }
@@ -109,8 +110,10 @@ func _new(id: int) -> void:
 	if id==0: ask_open("")
 	elif id==1: ask_create("scad",path.get_base_dir() if path!="" else "res://")
 	else:
-		DirAccess.make_dir_recursive_absolute(code.directory)
-		ask_create("tres",code.directory)
+		var folder := Assembly.find_dirs(path)[0]
+		if not DirAccess.dir_exists_absolute(folder): folder = "res://materials"
+		DirAccess.make_dir_recursive_absolute(folder)
+		ask_create("tres",folder)
 
 func ask_create(kind: String, folder: String) -> void:
 	creating = kind
@@ -147,8 +150,8 @@ func _create(file: String) -> void:
 	EditorInterface.select_file(file)
 	EditorInterface.edit_resource(load(file))
 	status.text = 'Created %s. Use material("%s").' % [file,file.get_file().get_basename()]
-	if file.get_base_dir().simplify_path()!=code.directory.simplify_path():
-		status.text += " The importer only finds it in the material directory, %s, unless you change Materials in the Import dock." % code.directory
+	if file.get_base_dir().get_file()!="materials":
+		status.text += " The importer only finds materials in a materials folder beside the model or in res://materials."
 
 func _dialog(saving: bool) -> void:
 	dialog.file_mode = EditorFileDialog.FILE_MODE_SAVE_FILE if saving else EditorFileDialog.FILE_MODE_OPEN_FILE
@@ -187,7 +190,6 @@ func _options() -> void:
 	var config := ConfigFile.new()
 	if path!="" and FileAccess.file_exists(path+".import"): config.load(path+".import")
 	units = config.get_value("params","metres_per_unit",1.0)
-	code.directory = config.get_value("params","materials","res://materials")
 	smooth = config.get_value("params","smooth_angle",Assembly.SMOOTH_ANGLE)
 
 func _title() -> void:
@@ -245,7 +247,7 @@ func _process(_delta: float) -> void:
 	var data: Dictionary = thread.wait_to_finish()
 	if generation==started and not builder.cancelled:
 		var assembly := Assembly.new()
-		var obj := assembly.make(data,code.directory,smooth) if not data.is_empty() else null
+		var obj := assembly.make(data,path,smooth) if not data.is_empty() else null
 		if obj:
 			preview.show_model(obj,reset)
 			reset = false

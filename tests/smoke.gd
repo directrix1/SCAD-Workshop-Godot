@@ -18,11 +18,11 @@ func check(ok: bool, label: String) -> void:
 func _init() -> void:
 	run.call_deferred()
 
-func compile(source: String, angle := 40.0) -> Node3D:
+func compile(source: String, angle := 40.0, file := "res://demo/Fixture.scad") -> Node3D:
 	var compiler := preload("res://addons/scad/compiler.gd").new()
 	var assembly := preload("res://addons/scad/assembly.gd").new()
-	var data := compiler.build("res://demo/Fixture.scad",source,1.0,ProjectSettings.get_setting("scad/executable","openscad"))
-	var model := assembly.make(data,"res://materials",angle) if data else null
+	var data := compiler.build(file,source,1.0,ProjectSettings.get_setting("scad/executable","openscad"))
+	var model := assembly.make(data,file,angle) if data else null
 	if not model:
 		push_error(compiler.error+assembly.error)
 	return model
@@ -50,12 +50,26 @@ func run() -> void:
 	await physics_frame
 	check(rover.get_node("Cannon_Collision").global_position.is_equal_approx(cannon.to_global(Vector3(0,0,-1.2))),"Animated collider")
 	rover.free()
+	var demo := (load("res://demo/HeadBotDemo.tscn") as PackedScene).instantiate()
+	root.add_child(demo)
+	await create_timer(0.5).timeout
+	check(demo.jaw.rotation.x>0.01 and demo.eyes.all(func(e): return not e.quaternion.is_equal_approx(Quaternion.IDENTITY)),"HeadBot demo moves jaw and eyes")
+	demo.free()
 	var model := compile('part("Gate"){part("Post",body="static") cube(1);part("Door",body="rigid",pivot=[1,0,0],collision="box") cube([2,2,1]);joint("Hinge","hinge","/Gate/Post","/Gate/Door",[1,0,0]);}')
 	if model:
 		check(model.get_node("Hinge") is HingeJoint3D and model.get_node("Hinge").node_b==NodePath("../Door"),"Joint paths")
 		check(model.get_node("Door").position==Vector3.RIGHT,"Custom pivot")
 		model.free()
 	else: failures += 1
+	var paint := 'part("Paint"){material("copper") cube(1);material("steel") translate([2,0,0]) cube(1);}'
+	model = compile(paint)
+	if model:
+		check(["copper","steel"].all(func(m): return model.get_node("Visual_"+m).material_override.resource_path=="res://demo/materials/%s.tres"%m),"Materials beside the model")
+		model.free()
+	else: failures += 1
+	model = compile(paint,40.0,"res://Fixture.scad")
+	check(model!=null and model.get_node("Visual_copper").material_override.resource_path!="res://demo/materials/copper.tres","Other folders' materials stay local")
+	if model: model.free()
 	var shapes := 'part("Shading"){material("default",id="box") cube(1);material("default",id="flat",smooth=false) C;material("default",id="auto") C;material("default",id="on",smooth=true) C;material("default",id="undefined",smooth=undef) C;material("default",id="all",smooth=180) C;}'.replace("C","cylinder(r=1,h=1,$fn=32)")
 	var shading := compile(shapes)
 	if shading:

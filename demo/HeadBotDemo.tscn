@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dyva5wy2phobh"]
+
+[ext_resource type="Script" uid="uid://ctq02vwdubxe5" path="res://demo/head_bot_demo.gd" id="1"]
+
+[node name="HeadBotDemo" type="Node3D" unique_id=1039245538]
+script = ExtResource("1")

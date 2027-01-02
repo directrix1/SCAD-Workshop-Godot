@@ -7,10 +7,11 @@ Build editable OpenSCAD models, import them as articulated Godot scenes, and ani
 1. Extract the archive into an empty directory and open its project.godot in Godot 4.8. Wait for the initial import. The sample project enables SCAD Workshop.
 2. Press F5. The rover rotates its turret, elevates the cannon, and spins its wheels. Drag to orbit, scroll to zoom, and press Space to toggle autoplay. Arrow keys aim and W/S turn the wheels. Press F8 to return to the editor.
 3. Double-click demo/Rover.scad in FileSystem to open it in the OpenSCAD workspace. Change a dimension, then save. The 3D preview shows unsaved changes. The game uses the last imported scene.
+4. Open demo/HeadBotDemo.tscn and press F6. HeadBot wanders, chatters its jaw and follows the cursor with its eyes. Space pauses wandering and T toggles talking. Its materials live in demo/materials beside the model. The script drives any model whose Jaw, EyeLeft and EyeRight parts face the model front, so you can swap in your own head.
 
 ## Add to your own project
 
-Copy only the complete **addons/scad** directory into your project under **res://addons/scad**. Keep the hidden lib/.gdignore file so Godot skips the helper itself. Enable **SCAD Workshop** under Project Settings → Plugins. Reopen the project if existing SCAD files are missing from FileSystem. Drag a .scad asset into a scene or instantiate it as a PackedScene. Keep game scripts outside generated scenes so reimport cannot replace them.
+Copy only the complete **addons/scad** directory into your project under **res://addons/scad**. Keep the hidden lib/.gdignore file so Godot skips the helper itself. Enable **SCAD Workshop** under Project Settings → Plugins. Reopen the project if existing SCAD files are missing from FileSystem. Drag a .scad asset into a scene or instantiate it as a PackedScene. Keep game scripts outside generated scenes so reimport cannot replace them. Put materials in res://materials or in a materials folder beside your models. The example materials in demo/materials are a starting point.
 
 The editor must be able to run `openscad` through PATH. If needed, set `scad/executable` under Project Settings with Advanced Settings enabled to the full binary path, then reimport. For a sandboxed editor the binary must be accessible from inside that sandbox. The exported game only needs Godot resources and the included runtime scripts. Only open trusted projects and SCAD sources. The importer invokes a local process and SCAD can read local files.
 
@@ -22,7 +23,7 @@ The editor must be able to run `openscad` through PATH. If needed, set `scad/exe
 - The axis widget in the preview's corner is labelled in SCAD axes, with Z up. Click an axis to look from that side, for example Z for the top view, and click it again for the opposite side. Dragging across the widget orbits as usual.
 - Syntax colours follow the text editor theme in Editor Settings.
 - Ctrl+S saves and requests a filesystem scan. Save as creates another asset. One document is open at a time. A changed file on disk is protected against an ordinary save.
-- Ctrl+Space requests completion. The editor suggests built-ins, local declarations, helper arguments, body and collision options, and .tres names in the selected material directory. F12 or Definition jumps to a declaration in the current file. Put a declaration at the start of a line for indexing. Signature hints use simple call matching.
+- Ctrl+Space requests completion. The editor suggests built-ins, local declarations, helper arguments, body and collision options, and .tres names from the model's material folders. F12 or Definition jumps to a declaration in the current file. Put a declaration at the start of a line for indexing. Signature hints use simple call matching.
 - Compiler errors appear below the editor. A reported source line is highlighted. A failed build keeps the last valid preview.
 - Optionally set `scad/language_server` to a local Leathong openscad-lsp executable, then reopen the editor. The plugin starts it with --stdio for additional completion labels on saved documents. Built-in features work independently. This is a small completion client, without full LSP navigation, snippet expansion or refactoring.
 
@@ -68,7 +69,7 @@ The default is one metre per SCAD unit. Select the asset in the Import dock, set
 
 Shading is automatic by default. Neighbouring faces that meet at less than the crease angle, 40 degrees, share angle-weighted vertex normals. Curved surfaces with $fn of 10 or more look round, while box edges, 45-degree chamfers and cylinder rims stay sharp. Set `smooth=false` for flat facets, a number for a custom crease angle in degrees, or 180 to blend every edge. Change the default angle per asset with **Smooth Angle** in the Import dock. 0 there makes omitted and `smooth=true` groups flat.
 
-The importer searches res://materials/NAME.tres first and then the bundled materials. Change the first directory in the Import dock. Missing resources get a white fallback. To make a material, choose **New → Material...** in the workspace, or duplicate the bundled steel.tres into your material directory and rename it, then edit its shader parameters. Save the resource. Reimport if adding a previously missing material.
+For material("NAME") the importer loads the first NAME.tres it finds in the materials folder beside the .scad file, then in res://materials. Keep model-specific materials next to the model and shared ones in res://materials. The addon ships the triplanar shader but no materials. The example steel, rubber, enamel, copper, porcelain and iris materials live in demo/materials. Copy any you want to reuse into res://materials. A missing resource, or the name "default", gets a white fallback. To make a material, choose **New → Material...** in the workspace, or duplicate demo/materials/steel.tres into one of those folders and rename it, then edit its shader parameters. Save the resource. Reimport if adding a previously missing material or one that should override another folder.
 
 The included opaque shader projects in local SCAD axes without UVs. Scale is repetitions per metre, rotation orients the texture frame in degrees, and offset is measured in repeats. Texture coordinates use inverse rotation, then scale and offset. Tint, albedo, packed occlusion/roughness/metallic, normal texture, normal strength and blend sharpness are configurable. Raise normal strength from zero for normal maps. Roughness and metallic multiply the packed channels. The example steel uses a small procedural striped texture.
 
@@ -120,7 +121,7 @@ godot --headless -s tests/smoke.gd
 godot --headless --quit-after 10
 ```
 
-Targeted Godot 4.8 stable on Linux with OpenSCAD 2021.01. The demo tests check imported hierarchy, collider following, material sharing, pivot offsets, a joint, shading, empty files and generated collision shapes. The addon's UI only loads with a graphical display.
+Targeted Godot 4.8 stable on Linux with OpenSCAD 2021.01. The demo tests check imported hierarchy, collider following, material sharing, pivot offsets, a joint, material lookup, the animated HeadBot demo, shading, empty files and generated collision shapes. The addon's UI only loads with a graphical display.
 
 ## License
 

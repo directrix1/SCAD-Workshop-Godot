@@ -19,7 +19,15 @@ var nodes := {}
 var pivots := {"":Vector3.ZERO}
 var materials := {}
 var unit := 1.0
-var material_dir := "res://materials"
+var material_dirs := PackedStringArray()
+
+# Material search order: the model's own materials folder, then the project's.
+static func find_dirs(file: String) -> PackedStringArray:
+	var dirs := PackedStringArray()
+	for dir in [(file.get_base_dir() if file!="" else "res://").path_join("materials"),"res://materials"]:
+		dir = dir.simplify_path()
+		if dir not in dirs: dirs.append(dir)
+	return dirs
 
 func _v(a: Array) -> Vector3:
 	return Vector3(a[0],a[1],a[2])
@@ -35,9 +43,9 @@ func _add(parent: Node, child: Node, label: String) -> void:
 	parent.add_child(child,true)
 	child.owner = root
 
-func make(data: Dictionary, directory: String, angle := SMOOTH_ANGLE) -> Node3D:
+func make(data: Dictionary, file: String, angle := SMOOTH_ANGLE) -> Node3D:
 	unit = data.unit
-	material_dir = directory
+	material_dirs = find_dirs(file)
 	smooth_angle = angle
 	var records: Array = data.records
 	var top := 0
@@ -178,7 +186,7 @@ func _assign(mi: MeshInstance3D, r: Array) -> void:
 	var key: String = r[4]
 	if not materials.has(key):
 		var mat: Material
-		for dir in [material_dir,"res://addons/scad/materials"]:
+		for dir in material_dirs:
 			var path: String = dir.path_join(key+".tres")
 			if ResourceLoader.exists(path):
 				mat = load(path) as Material

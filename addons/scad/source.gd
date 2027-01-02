@@ -27,7 +27,6 @@ const FLOW = ["if","else","for","intersection_for","let","each"]
 const WORKSHOP = ["part","material","marker","collision","joint"]
 const SHAPES = ["none","custom","box","sphere","capsule","cylinder","convex","decompose","trimesh"]
 var file := ""
-var directory := "res://materials"
 var server := preload("lsp.gd").new()
 var definitions := {}
 var signatures := {}
@@ -119,7 +118,7 @@ func _request_code_completion(_force: bool) -> void:
 		elif name=="collision": values = SHAPES.slice(2)
 		elif name=="joint": values = Assembly.JOINTS.keys()
 		elif name=="material":
-			for folder in [directory,"res://addons/scad/materials"]:
+			for folder in Assembly.find_dirs(file):
 				if DirAccess.dir_exists_absolute(folder):
 					for f in DirAccess.get_files_at(folder):
 						if f.ends_with(".tres"): values.append(f.get_basename())
