@@ -8,6 +8,7 @@
 extends SubViewportContainer
 var view := SubViewport.new()
 var camera := Camera3D.new()
+var gizmo := preload("gizmo.gd").new()
 var target := Vector3.ZERO
 var radius := 4.0
 var yaw := 0.66
@@ -38,6 +39,9 @@ func _ready() -> void:
 		sun.rotation_degrees = angles
 		sun.light_energy = 1.6 if angles.y<0 else 0.65
 		view.add_child(sun)
+	gizmo.camera = camera
+	gizmo.picked.connect(view_from)
+	add_child(gizmo)
 	resized.connect(_camera)
 
 func show_model(obj: Node3D, reset: bool) -> void:
@@ -64,11 +68,20 @@ func frame() -> void:
 		radius = maxf(0.001,bounds.size.length()*1.6*maxf(1.0,size.y/maxf(1,size.x)))
 	_camera()
 
+# Look from a Godot-space direction. Picking the current view flips to the opposite side.
+func view_from(direction: Vector3) -> void:
+	if camera.basis.z.dot(direction)>0.9999: direction = -direction
+	pitch = asin(clampf(direction.y,-1,1))
+	yaw = atan2(direction.x,direction.z) if absf(direction.y)<0.9999 else 0.0
+	_camera()
+
 func _camera() -> void:
 	camera.near = radius/1000
 	camera.far = radius*100
-	camera.position = target+Vector3(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))*radius
-	camera.look_at(target)
+	camera.basis = Basis.from_euler(Vector3(-pitch,yaw,0))
+	camera.position = target+camera.basis.z*radius
+	gizmo.position = Vector2(size.x-gizmo.size.x-8*EditorInterface.get_editor_scale(),8*EditorInterface.get_editor_scale())
+	gizmo.queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -79,7 +92,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			yaw -= event.relative.x*0.009
-			pitch = clampf(pitch+event.relative.y*0.009,-1.55,1.55)
+			pitch = clampf(pitch+event.relative.y*0.009,-PI/2,PI/2)
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 			target += camera.basis*Vector3(-event.relative.x,event.relative.y,0)*radius/maxf(size.y,1)
 	_camera()

@@ -21,10 +21,10 @@ module part(name, position=[0,0,0], rotation=[0,0,0], body="none",
     else if (is_undef($gd_inside)) let($gd_path=p) children();
 }
 
-module material(name, scale=[1,1,1], rotation=[0,0,0], offset=[0,0,0], id="", smooth=false) {
+module material(name, scale=[1,1,1], rotation=[0,0,0], offset=[0,0,0], id="", smooth=true) {
     key = str(_gd_path(),"@",id=="" ? name : id);
     if (_gd_mode()=="manifest")
-        echo(["GD1","material",_gd_path(),key,name,scale,rotation,offset,is_undef(smooth) ? false : smooth]);
+        echo(["GD1","material",_gd_path(),key,name,scale,rotation,offset,is_undef(smooth) ? true : smooth]);
     if (_gd_mode()=="preview" || (_gd_mode()=="mesh" && $gd_key==key))
         children();
 }

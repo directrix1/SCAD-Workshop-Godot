@@ -20,6 +20,8 @@ var preview := preload("preview.gd").new()
 var title := Label.new()
 var status := Label.new()
 var dialog := EditorFileDialog.new()
+var creator := EditorFileDialog.new()
+var creating := ""
 var confirm := ConfirmationDialog.new()
 var timer := Timer.new()
 var live := CheckButton.new()
@@ -35,6 +37,7 @@ var reset := true
 var stopped := false
 var original := ""
 var units := 1.0
+var smooth := Assembly.SMOOTH_ANGLE
 
 func _button(bar: HBoxContainer, label: String, action: Callable, hint := "") -> void:
 	var b := Button.new()
@@ -49,7 +52,15 @@ func _ready() -> void:
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	var bar := HBoxContainer.new()
 	add_child(bar)
-	_button(bar,"New",ask_open.bind(""))
+	var create := MenuButton.new()
+	create.text = "New"
+	create.flat = true
+	create.tooltip_text = "Start an untitled starter model or create an empty model or base material file"
+	create.get_popup().add_item("Starter model")
+	create.get_popup().add_item("Empty model file…")
+	create.get_popup().add_item("Material…")
+	create.get_popup().id_pressed.connect(_new)
+	bar.add_child(create)
 	_button(bar,"Open…",_dialog.bind(false))
 	_button(bar,"Save",save,"Ctrl+S")
 	_button(bar,"Save as…",_dialog.bind(true))
@@ -79,6 +90,10 @@ func _ready() -> void:
 	dialog.filters = PackedStringArray(["*.scad ; OpenSCAD"])
 	dialog.file_selected.connect(_selected)
 	add_child(dialog)
+	creator.access = EditorFileDialog.ACCESS_RESOURCES
+	creator.file_mode = EditorFileDialog.FILE_MODE_SAVE_FILE
+	creator.file_selected.connect(_create)
+	add_child(creator)
 	confirm.dialog_text = "Discard unsaved SCAD changes?"
 	confirm.confirmed.connect(func(): _load(pending_path))
 	add_child(confirm)
@@ -89,6 +104,51 @@ func _ready() -> void:
 	code.text_changed.connect(_changed)
 	_load("")
 	timer.stop()
+
+func _new(id: int) -> void:
+	if id==0: ask_open("")
+	elif id==1: ask_create("scad",path.get_base_dir() if path!="" else "res://")
+	else:
+		DirAccess.make_dir_recursive_absolute(code.directory)
+		ask_create("tres",code.directory)
+
+func ask_create(kind: String, folder: String) -> void:
+	creating = kind
+	creator.title = "Create OpenSCAD model" if kind=="scad" else "Create base material"
+	creator.filters = PackedStringArray(["*.scad ; OpenSCAD model"] if kind=="scad" else ["*.tres ; Material"])
+	creator.current_dir = folder
+	creator.current_file = "Model.scad" if kind=="scad" else "new_material.tres"
+	creator.popup_file_dialog()
+
+func _create(file: String) -> void:
+	if not file.ends_with("."+creating): file += "."+creating
+	var fs := EditorInterface.get_resource_filesystem()
+	if creating=="scad":
+		var f := FileAccess.open(file,FileAccess.WRITE)
+		if not f:
+			status.text = "Could not create "+file
+			return
+		f.close()
+		if not fs.is_scanning() and not fs.is_importing(): fs.scan()
+		EditorInterface.set_main_screen_editor("OpenSCAD")
+		ask_open(file)
+		return
+	# Write every shader parameter with its default so the base material lists them.
+	var mat := ShaderMaterial.new()
+	mat.shader = Assembly.TRI
+	for uniform in mat.shader.get_shader_uniform_list():
+		var value = RenderingServer.shader_get_parameter_default(mat.shader.get_rid(),uniform.name)
+		if value is float: value = snappedf(value,0.00001)
+		if value!=null: mat.set_shader_parameter(uniform.name,value)
+	if ResourceSaver.save(mat,file)!=OK:
+		status.text = "Could not create "+file
+		return
+	fs.update_file(file)
+	EditorInterface.select_file(file)
+	EditorInterface.edit_resource(load(file))
+	status.text = 'Created %s. Use material("%s").' % [file,file.get_file().get_basename()]
+	if file.get_base_dir().simplify_path()!=code.directory.simplify_path():
+		status.text += " The importer only finds it in the material directory, %s, unless you change Materials in the Import dock." % code.directory
 
 func _dialog(saving: bool) -> void:
 	dialog.file_mode = EditorFileDialog.FILE_MODE_SAVE_FILE if saving else EditorFileDialog.FILE_MODE_OPEN_FILE
@@ -128,6 +188,7 @@ func _options() -> void:
 	if path!="" and FileAccess.file_exists(path+".import"): config.load(path+".import")
 	units = config.get_value("params","metres_per_unit",1.0)
 	code.directory = config.get_value("params","materials","res://materials")
+	smooth = config.get_value("params","smooth_angle",Assembly.SMOOTH_ANGLE)
 
 func _title() -> void:
 	title.text = ("* " if dirty else "")+(path if path!="" else "Untitled.scad")
@@ -184,7 +245,7 @@ func _process(_delta: float) -> void:
 	var data: Dictionary = thread.wait_to_finish()
 	if generation==started and not builder.cancelled:
 		var assembly := Assembly.new()
-		var obj := assembly.make(data,code.directory) if not data.is_empty() else null
+		var obj := assembly.make(data,code.directory,smooth) if not data.is_empty() else null
 		if obj:
 			preview.show_model(obj,reset)
 			reset = false

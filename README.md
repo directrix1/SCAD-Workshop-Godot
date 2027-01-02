@@ -6,7 +6,7 @@ Build editable OpenSCAD models, import them as articulated Godot scenes, and ani
 
 1. Extract the archive into an empty directory and open its project.godot in Godot 4.8. Wait for the initial import. The sample project enables SCAD Workshop.
 2. Press F5. The rover rotates its turret, elevates the cannon, and spins its wheels. Drag to orbit, scroll to zoom, and press Space to toggle autoplay. Arrow keys aim and W/S turn the wheels. Press F8 to return to the editor.
-3. In the OpenSCAD workspace, open demo/Rover.scad. Alternatively right-click the file in FileSystem and select **Edit in OpenSCAD workspace**. Change a dimension, then save. The 3D preview shows unsaved changes. The game uses the last imported scene.
+3. Double-click demo/Rover.scad in FileSystem to open it in the OpenSCAD workspace. Change a dimension, then save. The 3D preview shows unsaved changes. The game uses the last imported scene.
 
 ## Add to your own project
 
@@ -16,7 +16,11 @@ The editor must be able to run `openscad` through PATH. If needed, set `scad/exe
 
 ## Editor controls
 
+- Double-click a .scad file in FileSystem, or select it and press Enter, to open it in the workspace. Right-click offers **Edit in OpenSCAD workspace** too, while the context menu's Open keeps Godot's imported-scene choices.
+- **New** in the workspace starts from a starter model, an empty .scad file, or a base material. FileSystem's **Create New** menu offers **OpenSCAD Model...** and **SCAD Material...** in the clicked folder. A new material is a ShaderMaterial for the bundled triplanar shader with every default parameter written out, opened in the Inspector.
 - Live rebuilds 700 ms after the last edit. Turn it off for heavy models and use Build or Ctrl+Enter. Drag to orbit, middle-drag to pan, wheel to zoom, double-click or Frame to refit.
+- The axis widget in the preview's corner is labelled in SCAD axes, with Z up. Click an axis to look from that side, for example Z for the top view, and click it again for the opposite side. Dragging across the widget orbits as usual.
+- Syntax colours follow the text editor theme in Editor Settings.
 - Ctrl+S saves and requests a filesystem scan. Save as creates another asset. One document is open at a time. A changed file on disk is protected against an ordinary save.
 - Ctrl+Space requests completion. The editor suggests built-ins, local declarations, helper arguments, body and collision options, and .tres names in the selected material directory. F12 or Definition jumps to a declaration in the current file. Put a declaration at the start of a line for indexing. Signature hints use simple call matching.
 - Compiler errors appear below the editor. A reported source line is highlighted. A failed build keeps the last valid preview.
@@ -55,16 +59,16 @@ The default is one metre per SCAD unit. Select the asset in the Import dock, set
 - A single top-level part becomes the root. Several top-level parts get a common file-named Node3D. Use stable, unique sibling names, preferably letters, digits and underscores. Reserve / @ # for internal use. Use str() to produce distinct names in loops.
 - Position and rotation are relative to the parent. Model a wheel around its axle at local zero, then place it using position. For off-centre geometry, pivot is a point in the part's unrotated coordinates. The transform is position + pivot + R(point − pivot). The importer recentres meshes, child nodes and collisions accordingly.
 - Use part arguments for placement of nodes. Ordinary translate/rotate/scale go **inside** a part, around geometry. A transform surrounding part() cannot be recovered as a node transform. Use explicit transforms on marker() and joint() too.
-- An untagged part gets a default visual mesh if it has direct geometry. A plain 3D SCAD file also imports as a single mesh. Once you use material() on a part, label all of its visible solids. Define complete difference(), hull() or other operations inside each material group. Boolean operations across parts or separate material groups are unsupported. Do not use OpenSCAD's ! modifier in imported models, since the importer uses it to select each part.
+- An untagged part gets a default visual mesh if it has direct geometry. A plain 3D SCAD file also imports as a single mesh, and an empty file as an empty Node3D. Once you use material() on a part, label all of its visible solids. Define complete difference(), hull() or other operations inside each material group. Boolean operations across parts or separate material groups are unsupported. Do not use OpenSCAD's ! modifier in imported models, since the importer uses it to select each part.
 - Body options are none, rigid, static, character, animatable, area, vehicle and wheel. Mass in kg applies to rigid bodies and vehicles. Put a wheel body directly under a vehicle. For decorative or manually driven wheels use ordinary parts. Wheel suspension, motor control, joint limits and other gameplay settings belong in Godot.
 
 ### Materials
 
-`material(name, scale=[1,1,1], rotation=[0,0,0], offset=[0,0,0], id="", smooth=false)`
+`material(name, scale=[1,1,1], rotation=[0,0,0], offset=[0,0,0], id="", smooth=true)`
 
-Faces are flat-shaded by default. Set `smooth=true` to generate smoothed vertex normals for this material group instead.
+Shading is automatic by default. Neighbouring faces that meet at less than the crease angle, 40 degrees, share angle-weighted vertex normals. Curved surfaces with $fn of 10 or more look round, while box edges, 45-degree chamfers and cylinder rims stay sharp. Set `smooth=false` for flat facets, a number for a custom crease angle in degrees, or 180 to blend every edge. Change the default angle per asset with **Smooth Angle** in the Import dock. 0 there makes omitted and `smooth=true` groups flat.
 
-The importer searches res://materials/NAME.tres first and then the bundled materials. Change the first directory in the Import dock. Missing resources get a white fallback. To make a material, duplicate the bundled steel.tres into your material directory, rename it, and edit its shader parameters. Save the resource. Reimport if adding a previously missing material.
+The importer searches res://materials/NAME.tres first and then the bundled materials. Change the first directory in the Import dock. Missing resources get a white fallback. To make a material, choose **New → Material...** in the workspace, or duplicate the bundled steel.tres into your material directory and rename it, then edit its shader parameters. Save the resource. Reimport if adding a previously missing material.
 
 The included opaque shader projects in local SCAD axes without UVs. Scale is repetitions per metre, rotation orients the texture frame in degrees, and offset is measured in repeats. Texture coordinates use inverse rotation, then scale and offset. Tint, albedo, packed occlusion/roughness/metallic, normal texture, normal strength and blend sharpness are configurable. Raise normal strength from zero for normal maps. Roughness and metallic multiply the packed channels. The example steel uses a small procedural striped texture.
 
@@ -102,7 +106,7 @@ part("Gate") {
 
 ## Performance and limits
 
-A metadata pass discovers evaluated part paths, including loops. Separate binary STL passes isolate each mesh group, custom collision group, and untagged part. The importer creates indexed ArrayMeshes with flat or smooth shading. These files have no UV unwrap, tangents, skinning or automatic LOD. Use modest $fn values. Build time scales with the number and complexity of groups. Live preview runs OpenSCAD in a worker. Cancellation takes effect between invocations. Godot's normal import on save and convex decomposition can still pause the editor.
+A metadata pass discovers evaluated part paths, including loops. Separate binary STL passes isolate each mesh group, custom collision group, and untagged part. The importer creates indexed ArrayMeshes with flat or crease-angle smooth shading. These files have no UV unwrap, tangents, skinning or automatic LOD. Use modest $fn values. Build time scales with the number and complexity of groups. Live preview runs OpenSCAD in a worker. Cancellation takes effect between invocations. Godot's normal import on save and convex decomposition can still pause the editor.
 
 The importer resolves local literal include/use paths and common literal import/surface paths. Computed relative paths may need absolute paths. Put SCAD-only libraries in a .gdignore directory to avoid importing them as models. Reimport dependants manually after editing a shared include. Metadata passes use OpenSCAD echo precision, so avoid extreme coordinate ranges. Keep model generation deterministic across passes.
 
@@ -116,7 +120,7 @@ godot --headless -s tests/smoke.gd
 godot --headless --quit-after 10
 ```
 
-Targeted Godot 4.8 stable on Linux with OpenSCAD 2021.01. The demo tests check imported hierarchy, collider following, material sharing, pivot offsets, a joint and generated collision shapes. The addon's UI only loads with a graphical display.
+Targeted Godot 4.8 stable on Linux with OpenSCAD 2021.01. The demo tests check imported hierarchy, collider following, material sharing, pivot offsets, a joint, shading, empty files and generated collision shapes. The addon's UI only loads with a graphical display.
 
 ## License
 

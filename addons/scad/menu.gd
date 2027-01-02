@@ -7,6 +7,16 @@
 @tool
 extends EditorContextMenuPlugin
 signal requested(path: String)
-func _popup_menu(paths: PackedStringArray) -> void:
-	if paths.size()==1 and paths[0].get_extension()=="scad":
-		add_context_menu_item("Edit in OpenSCAD workspace",func(_items): requested.emit(paths[0]))
+signal create(kind: String, folder: String)
+var creating := false
+
+func _get_menu_options(data: Dictionary) -> void:
+	var theme := EditorInterface.get_editor_theme()
+	if creating:
+		var prefix := "New " if data.get("needs_prefix",false) else ""
+		add_context_menu_item(prefix+"OpenSCAD Model...",func(d): create.emit("scad",d.get("base_directory","res://")),theme.get_icon("CSGPolygon3D","EditorIcons"))
+		add_context_menu_item(prefix+"SCAD Material...",func(d): create.emit("tres",d.get("base_directory","res://")),theme.get_icon("ShaderMaterial","EditorIcons"))
+		return
+	var files: PackedStringArray = data.get("selected_files",PackedStringArray())
+	if files.size()==1 and files[0].get_extension()=="scad":
+		add_context_menu_item("Edit in OpenSCAD workspace",func(_d): requested.emit(files[0]))

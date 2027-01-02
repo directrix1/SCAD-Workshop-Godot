@@ -27,10 +27,13 @@ func _get_priority() -> float:
 	return 1.0
 func _get_import_order() -> int:
 	return 100
+# Bump when imported scenes change so existing assets reimport.
+func _get_format_version() -> int:
+	return 1
 func _can_import_threaded() -> bool:
 	return true
 func _get_import_options(_path: String, _preset: int) -> Array[Dictionary]:
-	return [{"name":"metres_per_unit","default_value":1.0,"property_hint":PROPERTY_HINT_RANGE,"hint_string":"0.000001,100,0.000001,or_greater"},{"name":"materials","default_value":"res://materials","property_hint":PROPERTY_HINT_DIR}]
+	return [{"name":"metres_per_unit","default_value":1.0,"property_hint":PROPERTY_HINT_RANGE,"hint_string":"0.000001,100,0.000001,or_greater"},{"name":"materials","default_value":"res://materials","property_hint":PROPERTY_HINT_DIR},{"name":"smooth_angle","default_value":Assembly.SMOOTH_ANGLE,"property_hint":PROPERTY_HINT_RANGE,"hint_string":"0,180,0.1,degrees"}]
 func _get_option_visibility(_path: String, _name: StringName, _options: Dictionary) -> bool:
 	return true
 func _import(path: String, dest: String, options: Dictionary, _variants: Array[String], _files: Array[String]) -> Error:
@@ -40,7 +43,7 @@ func _import(path: String, dest: String, options: Dictionary, _variants: Array[S
 		push_error(path+"  "+builder.error)
 		return ERR_PARSE_ERROR
 	var assembly := Assembly.new()
-	var model := assembly.make(data,options.materials)
+	var model := assembly.make(data,options.materials,options.get("smooth_angle",Assembly.SMOOTH_ANGLE))
 	if not model:
 		push_error(path+"  "+assembly.error)
 		return ERR_INVALID_DATA

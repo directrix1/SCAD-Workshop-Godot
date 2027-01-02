@@ -84,8 +84,9 @@ func _compile(path: String, source: String) -> Dictionary:
 				continue
 			jobs[row[3]] = row
 		records.append(row)
-	if records.is_empty():
-		records = [["GD1","material","","","default",[1,1,1],[0,0,0],[0,0,0],false]]
+	var plain := records.is_empty()
+	if plain:
+		records = [["GD1","material","","","default",[1,1,1],[0,0,0],[0,0,0],true]]
 		jobs[""] = records[0]
 	# With no material tags on a part, take its direct, untagged geometry.
 	var tagged := {}
@@ -94,12 +95,14 @@ func _compile(path: String, source: String) -> Dictionary:
 	for part in parts:
 		if not tagged.has(part):
 			var key: String = part+"@default"
-			jobs[key] = ["GD1","material",part,key,"default",[1,1,1],[0,0,0],[0,0,0],false]
+			jobs[key] = ["GD1","material",part,key,"default",[1,1,1],[0,0,0],[0,0,0],true]
 	var meshes := {}
 	for key in jobs:
 		var implicit: bool = jobs[key][1]=="material" and parts.has(jobs[key][2]) and not tagged.has(jobs[key][2])
 		if not _run("mesh",key,"part.stl",jobs[key][2]):
-			if implicit and "empty" in error.to_lower():
+			if (implicit or plain) and "empty" in error.to_lower():
+				# A new or empty document imports as an empty scene.
+				if plain: records.clear()
 				error = ""
 				continue
 			error = str(key)+"  "+error

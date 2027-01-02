@@ -22,6 +22,9 @@ const HINTS = {
 	"assert":"condition, message","lookup":"key, table","cross":"a, b","norm":"v","len":"v","rands":"min, max, count, seed"
 }
 const WORDS = "module function if else for intersection_for let each include use true false undef echo union intersection difference hull minkowski concat str chr ord search abs acos asin atan atan2 ceil cos exp floor ln log max min pow round sign sin sqrt tan is_undef is_bool is_num is_string is_list is_function version version_num parent_module PI $fn $fa $fs $t $preview $children"
+const KEYWORDS = ["module","function","include","use","true","false","undef","PI"]
+const FLOW = ["if","else","for","intersection_for","let","each"]
+const WORKSHOP = ["part","material","marker","collision","joint"]
 const SHAPES = ["none","custom","box","sphere","capsule","cylinder","convex","decompose","trimesh"]
 var file := ""
 var directory := "res://materials"
@@ -43,21 +46,33 @@ func _ready() -> void:
 	context_menu_enabled = true
 	add_comment_delimiter("//","",true)
 	add_comment_delimiter("/*","*/",false)
-	var high := CodeHighlighter.new()
-	high.number_color = Color("9cdec6")
-	high.symbol_color = Color("abb9ce")
-	for word in WORDS.split(" "): high.add_keyword_color(word,Color("ee95b2"))
-	for word in HINTS: high.add_keyword_color(word,Color("83c9ff"))
-	for word in ["part","material","marker","collision","joint"]: high.add_keyword_color(word,Color("ffca79"))
-	high.add_color_region("//","",Color("82949b"),true)
-	high.add_color_region("/*","*/",Color("82949b"))
-	high.add_color_region('"','"',Color("b1d58d"))
-	syntax_highlighter = high
-	add_theme_color_override("font_color",Color("e0e9f4"))
-	add_theme_color_override("background_color",Color("171e29"))
-	add_theme_font_override("font",EditorInterface.get_editor_theme().get_font("source","EditorFonts"))
+	_theme()
+	EditorInterface.get_editor_settings().settings_changed.connect(_theme)
 	text_changed.connect(_changed)
 	server.completed.connect(_extra)
+
+# Follow the editor's text theme so every token stays readable on its background.
+func _color(key: String, fallback := "text_color") -> Color:
+	var settings := EditorInterface.get_editor_settings()
+	var name := "text_editor/theme/highlighting/"+key
+	return settings.get_setting(name if settings.has_setting(name) else "text_editor/theme/highlighting/"+fallback)
+
+func _theme() -> void:
+	var high := CodeHighlighter.new()
+	high.number_color = _color("number_color")
+	high.symbol_color = _color("symbol_color")
+	high.function_color = _color("function_color")
+	high.member_variable_color = _color("member_variable_color")
+	for word in WORDS.split(" "): high.add_keyword_color(word,_color("gdscript/global_function_color","function_color"))
+	for word in HINTS: high.add_keyword_color(word,_color("gdscript/global_function_color","function_color"))
+	for word in KEYWORDS: high.add_keyword_color(word,_color("keyword_color"))
+	for word in FLOW: high.add_keyword_color(word,_color("control_flow_keyword_color","keyword_color"))
+	for word in WORKSHOP: high.add_keyword_color(word,_color("gdscript/annotation_color","engine_type_color"))
+	high.add_color_region("//","",_color("comment_color"),true)
+	high.add_color_region("/*","*/",_color("comment_color"))
+	high.add_color_region('"','"',_color("string_color"))
+	syntax_highlighter = high
+	if highlighted>=0: set_line_background_color(highlighted,_color("mark_color"))
 
 func _process(_delta: float) -> void:
 	server.poll()
@@ -153,4 +168,4 @@ func mark_error(msg: String) -> void:
 	var m := RegEx.create_from_string(r"source\.scad,? line (\d+)").search(msg)
 	if m:
 		highlighted = clampi(m.get_string(1).to_int()-1,0,get_line_count()-1)
-		set_line_background_color(highlighted,Color(0.9,0.14,0.12,0.32))
+		set_line_background_color(highlighted,_color("mark_color"))

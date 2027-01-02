@@ -18,17 +18,17 @@ func check(ok: bool, label: String) -> void:
 func _init() -> void:
 	run.call_deferred()
 
-func compile(source: String) -> Node3D:
+func compile(source: String, angle := 40.0) -> Node3D:
 	var compiler := preload("res://addons/scad/compiler.gd").new()
 	var assembly := preload("res://addons/scad/assembly.gd").new()
 	var data := compiler.build("res://demo/Fixture.scad",source,1.0,ProjectSettings.get_setting("scad/executable","openscad"))
-	var model := assembly.make(data,"res://materials") if data else null
+	var model := assembly.make(data,"res://materials",angle) if data else null
 	if not model:
 		push_error(compiler.error+assembly.error)
 	return model
 
-func normals(model: Node3D, visual: String) -> PackedVector3Array:
-	return (model.get_node(visual) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+func normals(model: Node3D, visual: String, array := Mesh.ARRAY_NORMAL) -> PackedVector3Array:
+	return (model.get_node(visual) as MeshInstance3D).mesh.surface_get_arrays(0)[array]
 
 func run() -> void:
 	var scene := load("res://demo/Rover.scad") as PackedScene
@@ -56,17 +56,27 @@ func run() -> void:
 		check(model.get_node("Door").position==Vector3.RIGHT,"Custom pivot")
 		model.free()
 	else: failures += 1
-	var shading := compile('part("Shading"){material("default",id="default") cube(1);material("default",id="flat",smooth=false) cube(1);material("default",id="smooth",smooth=true) cube(1);material("default",id="undefined",smooth=undef) cube(1);}')
+	var shapes := 'part("Shading"){material("default",id="box") cube(1);material("default",id="flat",smooth=false) C;material("default",id="auto") C;material("default",id="on",smooth=true) C;material("default",id="undefined",smooth=undef) C;material("default",id="all",smooth=180) C;}'.replace("C","cylinder(r=1,h=1,$fn=32)")
+	var shading := compile(shapes)
 	if shading:
-		var default_normals := normals(shading,"Visual_default")
-		var flat_normals := normals(shading,"Visual_flat")
-		var smooth_normals := normals(shading,"Visual_smooth")
-		var undefined_normals := normals(shading,"Visual_undefined")
-		check(default_normals==flat_normals,"Material flat shading is the default")
-		check(smooth_normals!=flat_normals,"Material smooth shading")
-		check(undefined_normals==flat_normals,"Undefined smooth uses flat shading")
+		var auto := normals(shading,"Visual_auto")
+		var points := normals(shading,"Visual_auto",Mesh.ARRAY_VERTEX)
+		check(Array(normals(shading,"Visual_box")).all(func(n): return absf(n.x)+absf(n.y)+absf(n.z)>0.999),"Auto smoothing keeps box edges sharp")
+		check(Array(auto).all(func(n): return absf(n.y)>0.999 or absf(n.y)<0.001),"Auto smoothing keeps cylinder caps flat")
+		check(range(auto.size()).all(func(i): return absf(auto[i].y)>0.999 or auto[i].dot(Vector3(points[i].x,0,points[i].z).normalized())>0.9999),"Auto smoothing gives radial side normals")
+		check(auto!=normals(shading,"Visual_flat"),"smooth=false gives flat shading")
+		check(auto==normals(shading,"Visual_on") and auto==normals(shading,"Visual_undefined"),"Auto smoothing is the default")
+		check(Array(normals(shading,"Visual_all")).any(func(n): return absf(n.y)>0.01 and absf(n.y)<0.99),"smooth=180 blends every face")
 		shading.free()
 	else: failures += 1
+	shading = compile(shapes,0.0)
+	if shading:
+		check(normals(shading,"Visual_auto")==normals(shading,"Visual_flat"),"Smooth angle import option")
+		shading.free()
+	else: failures += 1
+	var empty := compile("")
+	check(empty!=null and empty.get_child_count()==0,"Empty document imports as an empty scene")
+	if empty: empty.free()
 	for shape in ["box","convex","capsule","cylinder","sphere","trimesh","decompose"]:
 		model = compile('part("Body",body="static",collision="%s") cube([1,2,3]);'%shape)
 		check(model!=null and model.find_children("*","CollisionShape3D",false,false).size()>0,shape)

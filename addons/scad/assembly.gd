@@ -10,7 +10,9 @@ const FOLLOW = preload("follow.gd")
 const TRI = preload("triplanar.gdshader")
 const BODIES = {"none":"Node3D","static":"StaticBody3D","rigid":"RigidBody3D","character":"CharacterBody3D","animatable":"AnimatableBody3D","area":"Area3D","vehicle":"VehicleBody3D","wheel":"VehicleWheel3D"}
 const JOINTS = {"hinge":"HingeJoint3D","pin":"PinJoint3D","slider":"SliderJoint3D","cone_twist":"ConeTwistJoint3D","6dof":"Generic6DOFJoint3D"}
+const SMOOTH_ANGLE := 40.0
 var error := ""
+var smooth_angle := SMOOTH_ANGLE
 var warnings := ""
 var root: Node3D
 var nodes := {}
@@ -33,9 +35,10 @@ func _add(parent: Node, child: Node, label: String) -> void:
 	parent.add_child(child,true)
 	child.owner = root
 
-func make(data: Dictionary, directory: String) -> Node3D:
+func make(data: Dictionary, directory: String, angle := SMOOTH_ANGLE) -> Node3D:
 	unit = data.unit
 	material_dir = directory
+	smooth_angle = angle
 	var records: Array = data.records
 	var top := 0
 	for r in records:
@@ -45,7 +48,7 @@ func make(data: Dictionary, directory: String) -> Node3D:
 			if a is Array and (a.size()!=3 or not a.all(func(x): return x is float or x is int)):
 				error = "Expected a numeric three-vector in "+str(r)
 				return null
-	if top != 1 or records[0][1]!="part":
+	if top != 1 or records.is_empty() or records[0][1]!="part":
 		root = Node3D.new()
 		root.name = data.name
 		nodes[""] = root
@@ -89,9 +92,11 @@ func make(data: Dictionary, directory: String) -> Node3D:
 			if r[1]=="collision":
 				jobs.append([path,r[4],points,r[5]])
 			else:
+				var crease := _crease(r[8])
+				if not error.is_empty(): break
 				var mi := MeshInstance3D.new()
 				_add(part,mi,"Visual_"+r[3].get_slice("@",1))
-				mi.mesh = _mesh(points,r[8])
+				mi.mesh = _mesh(points,crease)
 				_assign(mi,r)
 				if not visuals.has(path):
 					visuals[path] = PackedVector3Array()
@@ -125,13 +130,47 @@ func make(data: Dictionary, directory: String) -> Node3D:
 		return null
 	return root
 
-func _mesh(points: PackedVector3Array, smooth := false) -> ArrayMesh:
+func _crease(smooth) -> float:
+	if smooth is bool: return smooth_angle if smooth else 0.0
+	if smooth is float or smooth is int: return clampf(smooth,0,180)
+	error = "Expected smooth=true, false or a crease angle in degrees, got "+str(smooth)
+	return 0.0
+
+# Corner normals average the angle-weighted normals of faces at the same position
+# that lie within the crease angle, so curved facets blend while hard edges stay sharp.
+func _mesh(points: PackedVector3Array, angle := 0.0) -> ArrayMesh:
+	var faces := PackedVector3Array()
+	faces.resize(floori(points.size()/3.0))
+	for t in faces.size():
+		var a := points[3*t]
+		faces[t] = (a-points[3*t+2]).cross(a-points[3*t+1]).normalized()
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	if angle<=0:
+		for t in faces.size():
+			for k in 3: normals[3*t+k] = faces[t]
+	else:
+		var limit := cos(deg_to_rad(angle))-0.00001
+		var groups := {}
+		for t in faces.size():
+			for k in 3:
+				var p := points[3*t+k]
+				if not groups.has(p): groups[p] = []
+				groups[p].append_array([t,(points[3*t+(k+1)%3]-p).angle_to(points[3*t+(k+2)%3]-p)])
+		for t in faces.size():
+			for k in 3:
+				var group: Array = groups[points[3*t+k]]
+				var sum := Vector3.ZERO
+				for g in range(0,group.size(),2):
+					var n := faces[group[g]]
+					if faces[t].dot(n)>=limit: sum += n*group[g+1]
+				normals[3*t+k] = sum.normalized() if sum.length_squared()>0 else faces[t]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0 if smooth else -1)
-	for v in points:
-		st.add_vertex(v)
-	st.generate_normals()
+	st.create_from_arrays(arrays)
 	st.index()
 	return st.commit()
 
